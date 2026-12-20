@@ -19,7 +19,7 @@ services:
       retries: 15
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.120.1
+    image: otel/opentelemetry-collector-contrib:0.120.0
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     ports:
       - "4317:4317"

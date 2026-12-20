@@ -153,7 +153,7 @@ FORECAST_MODEL=timesfm25 python -m detector.runner --once
 
 ```bash
 pip install -r requirements.txt
-pytest -v
+python -m pytest -v
 ```
 
 ## What Is Implemented & Verified vs. Optional

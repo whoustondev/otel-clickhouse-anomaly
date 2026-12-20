@@ -10,7 +10,7 @@ logs:
 	docker compose logs -f
 
 test:
-	pytest -v
+	python -m pytest -v
 
 backfill:
 	python -m producer.network_producer --mode backfill --hours 6
