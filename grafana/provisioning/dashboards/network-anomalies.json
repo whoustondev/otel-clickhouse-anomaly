@@ -24,7 +24,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Anomalies Detected (6h)",
+      "title": "Anomalies Detected (time range) \u2014 $model",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -40,7 +40,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT count() AS anomalies FROM otel.anomalies FINAL WHERE detected_at >= now() - INTERVAL 6 HOUR"
+          "rawSql": "SELECT count() AS anomalies FROM otel.anomalies FINAL WHERE $__timeFilter(detected_at) AND model_name = '$model'"
         }
       ],
       "fieldConfig": {
@@ -81,7 +81,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Critical Anomalies (6h)",
+      "title": "Critical Anomalies (time range) \u2014 $model",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -97,7 +97,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT count() AS critical_count FROM otel.anomalies FINAL WHERE severity = 'critical' AND detected_at >= now() - INTERVAL 6 HOUR"
+          "rawSql": "SELECT count() AS critical_count FROM otel.anomalies FINAL WHERE severity = 'critical' AND $__timeFilter(detected_at) AND model_name = '$model'"
         }
       ],
       "fieldConfig": {
@@ -134,7 +134,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Correlated Multi-Series Incidents",
+      "title": "Correlated Multi-Series Incidents (all models)",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -150,7 +150,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT count() AS incidents FROM otel.correlated_incidents FINAL WHERE window_end >= now() - INTERVAL 6 HOUR"
+          "rawSql": "SELECT count() AS incidents FROM otel.correlated_incidents FINAL WHERE $__timeFilter(window_end)"
         }
       ],
       "fieldConfig": {
@@ -191,7 +191,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Monitored Devices",
+      "title": "Monitored Devices \u2014 $model",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -207,7 +207,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT uniqExact(device_id) AS devices FROM otel.forecasts FINAL WHERE ts >= now() - INTERVAL 6 HOUR"
+          "rawSql": "SELECT uniqExact(device_id) AS devices FROM otel.forecasts FINAL WHERE $__timeFilter(ts) AND model_name = '$model'"
         }
       ],
       "fieldConfig": {
@@ -232,7 +232,7 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Network Latency (ms) — Raw Series, Forecast Band & Anomalies ($device_id)",
+      "title": "Network Latency (ms) \u2014 Raw Series, Forecast Band & Anomalies ($device_id, $model)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -248,7 +248,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 0,
-          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.latency_ms'\n  AND f.ts >= now() - INTERVAL 6 HOUR\nORDER BY time ASC"
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\n  AND f.model_name = a.model_name\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.latency_ms'\n  AND $__timeFilter(f.ts)\n  AND f.model_name = '$model'\nORDER BY time ASC"
         }
       ],
       "fieldConfig": {
@@ -409,7 +409,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Packet Loss (%) — Raw Series, Forecast Band & Anomalies ($device_id)",
+      "title": "Packet Loss (%) \u2014 Raw Series, Forecast Band & Anomalies ($device_id, $model)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -425,7 +425,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 0,
-          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.packet_loss_pct'\n  AND f.ts >= now() - INTERVAL 6 HOUR\nORDER BY time ASC"
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\n  AND f.model_name = a.model_name\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.packet_loss_pct'\n  AND $__timeFilter(f.ts)\n  AND f.model_name = '$model'\nORDER BY time ASC"
         }
       ],
       "fieldConfig": {
@@ -586,7 +586,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Interface Errors — Raw Series, Forecast Band & Anomalies ($device_id)",
+      "title": "Interface Errors \u2014 Raw Series, Forecast Band & Anomalies ($device_id, $model)",
       "gridPos": {
         "h": 7,
         "w": 12,
@@ -602,7 +602,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 0,
-          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.interface_errors'\n  AND f.ts >= now() - INTERVAL 6 HOUR\nORDER BY time ASC"
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound,\n  if(a.score > 0, a.actual, NULL) AS anomaly\nFROM otel.forecasts AS f FINAL\nLEFT JOIN otel.anomalies AS a FINAL\n  ON f.device_id = a.device_id\n  AND f.metric_name = a.metric_name\n  AND f.ts = a.detected_at\n  AND f.model_name = a.model_name\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.interface_errors'\n  AND $__timeFilter(f.ts)\n  AND f.model_name = '$model'\nORDER BY time ASC"
         }
       ],
       "fieldConfig": {
@@ -773,7 +773,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT\n  window_start,\n  device_id,\n  site,\n  severity,\n  anomaly_count,\n  round(max_score, 1) AS max_score,\n  arrayStringConcat(metrics, ', ') AS metrics,\n  summary\nFROM otel.correlated_incidents FINAL\nWHERE window_end >= now() - INTERVAL 6 HOUR\nORDER BY window_end DESC\nLIMIT 20"
+          "rawSql": "SELECT\n  model_name,\n  window_start,\n  device_id,\n  site,\n  severity,\n  anomaly_count,\n  round(max_score, 1) AS max_score,\n  arrayStringConcat(metrics, ', ') AS metrics,\n  summary\nFROM otel.correlated_incidents FINAL\nWHERE $__timeFilter(window_end)\nORDER BY window_end DESC\nLIMIT 20"
         }
       ],
       "fieldConfig": {
@@ -788,7 +788,7 @@
     {
       "id": 9,
       "type": "table",
-      "title": "Recent Anomalies (All Devices)",
+      "title": "Recent Anomalies (All Devices) \u2014 $model",
       "gridPos": {
         "h": 7,
         "w": 24,
@@ -804,7 +804,7 @@
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT\n  detected_at,\n  device_id,\n  site,\n  metric_name,\n  round(actual, 2) AS actual,\n  round(predicted, 2) AS expected,\n  round(score, 1) AS z_score,\n  severity,\n  model_name\nFROM otel.anomalies FINAL\nWHERE detected_at >= now() - INTERVAL 6 HOUR\nORDER BY detected_at DESC, score DESC\nLIMIT 50"
+          "rawSql": "SELECT\n  detected_at,\n  device_id,\n  site,\n  metric_name,\n  round(actual, 2) AS actual,\n  round(predicted, 2) AS expected,\n  round(score, 1) AS z_score,\n  severity,\n  model_name\nFROM otel.anomalies FINAL\nWHERE $__timeFilter(detected_at) AND model_name = '$model'\nORDER BY detected_at DESC, score DESC\nLIMIT 50"
         }
       ],
       "fieldConfig": {
@@ -815,6 +815,1346 @@
         "showHeader": true,
         "cellHeight": "sm"
       }
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Model comparison \u2014 statistical vs Chronos-Bolt vs TimesFM 2.5 ($device_id)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "panels": []
+    },
+    {
+      "id": 102,
+      "type": "timeseries",
+      "title": "Latency (ms) \u2014 Forecast Bands of All Models ($device_id)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "actual"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "statistical-robust-zscore lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "chronos-bolt-tiny lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "timesfm-2.5 lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: statistical-robust-zscore"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 10
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: statistical-robust-zscore"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: chronos-bolt-tiny"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 7
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: chronos-bolt-tiny"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: timesfm-2.5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF7383"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: timesfm-2.5"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  any(f.actual) AS actual,\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.predicted, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore predicted\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.upper_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore upper\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.lower_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore lower\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.predicted, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny predicted\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.upper_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny upper\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.lower_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny lower\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.predicted, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 predicted\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.upper_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 upper\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.lower_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 lower\"\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.latency_ms'\n  AND $__timeFilter(f.ts)\nGROUP BY time\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  if(countIf(model_name = 'statistical-robust-zscore') > 0, maxIf(actual, model_name = 'statistical-robust-zscore'), NULL) AS \"anomaly: statistical-robust-zscore\",\n  if(countIf(model_name = 'chronos-bolt-tiny') > 0, maxIf(actual, model_name = 'chronos-bolt-tiny'), NULL) AS \"anomaly: chronos-bolt-tiny\",\n  if(countIf(model_name = 'timesfm-2.5') > 0, maxIf(actual, model_name = 'timesfm-2.5'), NULL) AS \"anomaly: timesfm-2.5\"\nFROM otel.anomalies FINAL\nWHERE device_id = '$device_id'\n  AND metric_name = 'network.device.latency_ms'\n  AND $__timeFilter(detected_at)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "type": "timeseries",
+      "title": "Packet Loss (%) \u2014 Forecast Bands of All Models ($device_id)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "actual"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "statistical-robust-zscore lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "chronos-bolt-tiny lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "timesfm-2.5 lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: statistical-robust-zscore"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 10
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: statistical-robust-zscore"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: chronos-bolt-tiny"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 7
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: chronos-bolt-tiny"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: timesfm-2.5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF7383"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: timesfm-2.5"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  any(f.actual) AS actual,\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.predicted, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore predicted\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.upper_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore upper\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.lower_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore lower\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.predicted, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny predicted\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.upper_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny upper\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.lower_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny lower\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.predicted, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 predicted\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.upper_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 upper\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.lower_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 lower\"\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.packet_loss_pct'\n  AND $__timeFilter(f.ts)\nGROUP BY time\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  if(countIf(model_name = 'statistical-robust-zscore') > 0, maxIf(actual, model_name = 'statistical-robust-zscore'), NULL) AS \"anomaly: statistical-robust-zscore\",\n  if(countIf(model_name = 'chronos-bolt-tiny') > 0, maxIf(actual, model_name = 'chronos-bolt-tiny'), NULL) AS \"anomaly: chronos-bolt-tiny\",\n  if(countIf(model_name = 'timesfm-2.5') > 0, maxIf(actual, model_name = 'timesfm-2.5'), NULL) AS \"anomaly: timesfm-2.5\"\nFROM otel.anomalies FINAL\nWHERE device_id = '$device_id'\n  AND metric_name = 'network.device.packet_loss_pct'\n  AND $__timeFilter(detected_at)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "type": "timeseries",
+      "title": "Interface Errors \u2014 Forecast Bands of All Models ($device_id)",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "actual"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statistical-robust-zscore upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "statistical-robust-zscore lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "chronos-bolt-tiny upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "chronos-bolt-tiny lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 predicted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 lower"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "timesfm-2.5 upper"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "timesfm-2.5 lower"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: statistical-robust-zscore"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 10
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: statistical-robust-zscore"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: chronos-bolt-tiny"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 7
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: chronos-bolt-tiny"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly: timesfm-2.5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF7383"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "displayName",
+                "value": "anomaly: timesfm-2.5"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  any(f.actual) AS actual,\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.predicted, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore predicted\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.upper_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore upper\",\n  if(countIf(f.model_name = 'statistical-robust-zscore') > 0, maxIf(f.lower_bound, f.model_name = 'statistical-robust-zscore'), NULL) AS \"statistical-robust-zscore lower\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.predicted, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny predicted\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.upper_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny upper\",\n  if(countIf(f.model_name = 'chronos-bolt-tiny') > 0, maxIf(f.lower_bound, f.model_name = 'chronos-bolt-tiny'), NULL) AS \"chronos-bolt-tiny lower\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.predicted, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 predicted\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.upper_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 upper\",\n  if(countIf(f.model_name = 'timesfm-2.5') > 0, maxIf(f.lower_bound, f.model_name = 'timesfm-2.5'), NULL) AS \"timesfm-2.5 lower\"\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = '$device_id'\n  AND f.metric_name = 'network.device.interface_errors'\n  AND $__timeFilter(f.ts)\nGROUP BY time\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  if(countIf(model_name = 'statistical-robust-zscore') > 0, maxIf(actual, model_name = 'statistical-robust-zscore'), NULL) AS \"anomaly: statistical-robust-zscore\",\n  if(countIf(model_name = 'chronos-bolt-tiny') > 0, maxIf(actual, model_name = 'chronos-bolt-tiny'), NULL) AS \"anomaly: chronos-bolt-tiny\",\n  if(countIf(model_name = 'timesfm-2.5') > 0, maxIf(actual, model_name = 'timesfm-2.5'), NULL) AS \"anomaly: timesfm-2.5\"\nFROM otel.anomalies FINAL\nWHERE device_id = '$device_id'\n  AND metric_name = 'network.device.interface_errors'\n  AND $__timeFilter(detected_at)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "type": "table",
+      "title": "Detection Quality vs Injected Anomalies (common window scored by every model)",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  model_name,\n  points_evaluated AS points,\n  injected_points AS injected,\n  true_positives AS TP,\n  false_positives AS FP,\n  false_negatives AS FN,\n  round(precision, 3) AS precision,\n  round(recall, 3) AS recall,\n  round(f1, 3) AS f1,\n  round(false_positive_rate, 4) AS false_positive_rate,\n  label_source\nFROM otel.model_evaluation FINAL\nWHERE device_id = '__all__' AND metric_name = '__all__' AND scope = 'common'\nORDER BY f1 DESC"
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "type": "table",
+      "title": "Injected Anomaly Episodes and Which Models Caught Them",
+      "description": "Ground-truth labels from the producer (labels.network.anomaly_injected), or labels reconstructed from the producer's backfill schedule for data generated before labels were recorded.",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  l.device_id,\n  replaceOne(l.metric_name, 'network.device.', '') AS metric,\n  l.minute AS injected_at,\n  if(countIf(a.model_name = 'statistical-robust-zscore') > 0, 'caught', 'missed') AS \"statistical-robust-zscore\",\n  if(countIf(a.model_name = 'chronos-bolt-tiny') > 0, 'caught', 'missed') AS \"chronos-bolt-tiny\",\n  if(countIf(a.model_name = 'timesfm-2.5') > 0, 'caught', 'missed') AS \"timesfm-2.5\"\nFROM\n(\n  SELECT Attributes['device.id'] AS device_id, Attributes['target.metric'] AS metric_name, toStartOfMinute(TimeUnix) AS minute\n  FROM otel.otel_metrics_gauge\n  WHERE MetricName IN ('labels.network.anomaly_injected', 'labels.network.anomaly_injected.reconstructed')\n  GROUP BY device_id, metric_name, minute\n  HAVING max(Value) >= 0.5\n) AS l\nLEFT JOIN otel.anomalies AS a FINAL\n  ON a.device_id = l.device_id AND a.metric_name = l.metric_name AND a.detected_at = l.minute\nGROUP BY l.device_id, metric, injected_at\nORDER BY injected_at, l.device_id, metric"
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "type": "row",
+      "title": "Weather context \u2014 Open-Meteo, Lakeland FL",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 52
+      },
+      "panels": []
+    },
+    {
+      "id": 108,
+      "type": "timeseries",
+      "title": "Weather at Lakeland, FL (Open-Meteo) \u2014 hourly history interpolated to network timestamps",
+      "description": "Weather is context only. The network telemetry is simulated and is not tied to this location.",
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 0,
+        "y": 53
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "weather.precipitation_mm"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  MetricName AS metric,\n  avg(Value) AS value\nFROM otel.otel_metrics_gauge\nWHERE startsWith(MetricName, 'weather.')\n  AND Attributes['source'] != 'open-meteo-hourly'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time, metric\nORDER BY time ASC"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "metric"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "type": "timeseries",
+      "title": "Network Latency by Device (all devices) \u2014 compare timing with weather",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 53
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  Attributes['device.id'] AS device,\n  avg(Value) AS latency_ms\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'network.device.latency_ms' AND $__timeFilter(TimeUnix)\nGROUP BY time, device\nORDER BY time ASC"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "device"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
     }
   ],
   "refresh": "30s",
@@ -859,6 +2199,34 @@
             "value": "dc-fw-04"
           }
         ]
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "custom",
+        "query": "statistical-robust-zscore,chronos-bolt-tiny,timesfm-2.5",
+        "current": {
+          "selected": true,
+          "text": "statistical-robust-zscore",
+          "value": "statistical-robust-zscore"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "statistical-robust-zscore",
+            "value": "statistical-robust-zscore"
+          },
+          {
+            "selected": false,
+            "text": "chronos-bolt-tiny",
+            "value": "chronos-bolt-tiny"
+          },
+          {
+            "selected": false,
+            "text": "timesfm-2.5",
+            "value": "timesfm-2.5"
+          }
+        ]
       }
     ]
   },
@@ -868,7 +2236,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Network Telemetry — ClickHouse Anomaly Detection & Forecasts",
+  "title": "Network Telemetry \u2014 ClickHouse Anomaly Detection & Forecasts",
   "uid": "otel-ch-anomalies",
   "version": 1
 }

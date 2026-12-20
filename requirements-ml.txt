@@ -1,14 +1,17 @@
 # Optional foundation-model dependencies (Apache 2.0 licensed models).
-# Install only if you want zero-shot foundation model forecasting instead of the
-# default statistical baseline.
-#
-# Chronos (Apache 2.0, Amazon):
+# Install only if you want zero-shot foundation-model forecasting instead of the
+# default statistical baseline:
 #   pip install -r requirements-ml.txt
+#
+# Chronos-Bolt (Apache 2.0, Amazon):
 #   FORECAST_MODEL=chronos python -m detector.runner --once
+#   Checkpoint: amazon/chronos-bolt-tiny (Apache 2.0)
 torch>=2.3.0
 chronos-forecasting>=1.4.0
 
 # TimesFM 2.5 (Apache 2.0, Google):
-#   See https://github.com/google-research/timesfm for the 2.5 branch/package.
-#   Note: TimesFM 3.0 weights carry a non-commercial / non-production license;
-#   this project targets TimesFM 2.5 or Chronos for commercial usability.
+#   FORECAST_MODEL=timesfm25 python -m detector.runner --once
+#   Checkpoint: google/timesfm-2.5-200m-pytorch (Apache 2.0)
+#   timesfm 2.0.x provides TimesFM 2.5. timesfm 3.x targets TimesFM 3.0, whose
+#   weights are non-commercial / non-production, so the version is pinned below 3.
+timesfm[torch]==2.0.2

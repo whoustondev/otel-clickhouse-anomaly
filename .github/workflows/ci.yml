@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -v
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env with CI-only credentials
+        run: |
+          cp .env.example .env
+          sed -i "s/^API_KEY=.*/API_KEY=ci-$(openssl rand -hex 12)/" .env
+          sed -i "s/^CLICKHOUSE_PASSWORD=.*/CLICKHOUSE_PASSWORD=ci-$(openssl rand -hex 8)/" .env
+          sed -i "s/^GF_SECURITY_ADMIN_PASSWORD=.*/GF_SECURITY_ADMIN_PASSWORD=ci-$(openssl rand -hex 8)/" .env
+
+      - name: Validate Compose files
+        run: |
+          docker compose config --quiet
+          docker compose --profile weather config --quiet
+
+      - name: Start the stack
+        run: docker compose up -d --build
+
+      - name: Wait for the pipeline to produce detection results
+        run: |
+          for i in $(seq 1 60); do
+            anomalies=$(docker compose exec -T clickhouse clickhouse-client --user default \
+              --password "$(grep '^CLICKHOUSE_PASSWORD=' .env | cut -d= -f2-)" \
+              --query "SELECT count() FROM otel.anomalies" 2>/dev/null || echo 0)
+            labels=$(docker compose exec -T clickhouse clickhouse-client --user default \
+              --password "$(grep '^CLICKHOUSE_PASSWORD=' .env | cut -d= -f2-)" \
+              --query "SELECT countIf(Value = 1) FROM otel.otel_metrics_gauge WHERE MetricName = 'labels.network.anomaly_injected'" 2>/dev/null || echo 0)
+            echo "attempt $i: anomalies=$anomalies injected_labels=$labels"
+            if [ "${anomalies:-0}" -gt 0 ] && [ "${labels:-0}" -gt 0 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Timed out waiting for anomalies and injected labels"
+          exit 1
+
+      - name: Check stored data
+        run: |
+          PW="$(grep '^CLICKHOUSE_PASSWORD=' .env | cut -d= -f2-)"
+          q() { docker compose exec -T clickhouse clickhouse-client --user default --password "$PW" --query "$1"; }
+          q "SELECT MetricName, count() FROM otel.otel_metrics_gauge GROUP BY MetricName ORDER BY MetricName"
+          q "SELECT model_name, count() FROM otel.forecasts FINAL GROUP BY model_name"
+          q "SELECT model_name, count() FROM otel.anomalies FINAL GROUP BY model_name"
+          q "SELECT model_name, device_id, summary FROM otel.correlated_incidents FINAL ORDER BY window_start"
+          network=$(q "SELECT count() FROM otel.otel_metrics_gauge WHERE startsWith(MetricName, 'network.device.')")
+          test "$network" -gt 0
+
+      - name: Evaluate detection quality against injected labels
+        run: |
+          docker compose exec -T detector python -m detector.evaluate --lookback-minutes 1440
+          docker compose exec -T detector python -m detector.weather_context --lookback-minutes 1440 > /dev/null
+
+      - name: Check the API
+        run: |
+          API_KEY="$(grep '^API_KEY=' .env | cut -d= -f2-)"
+          curl -fsS http://localhost:8080/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/v1/anomalies)" = "401"
+          curl -fsS -H "X-API-Key: $API_KEY" "http://localhost:8080/v1/anomalies?since_minutes=1440&limit=5" | head -c 600
+          curl -fsS -H "X-API-Key: $API_KEY" "http://localhost:8080/v1/incidents?since_minutes=1440" | head -c 600
+
+      - name: Check Grafana provisioning
+        run: |
+          PW="$(grep '^GF_SECURITY_ADMIN_PASSWORD=' .env | cut -d= -f2-)"
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3000/api/health && break
+            sleep 5
+          done
+          curl -fsS -u "admin:$PW" http://localhost:3000/api/dashboards/uid/otel-ch-anomalies \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['dashboard']; print(d['title'], len(d['panels']), 'panels')"
+          curl -fsS -u "admin:$PW" -H 'Content-Type: application/json' \
+            -d '{"queries":[{"refId":"A","datasource":{"type":"grafana-clickhouse-datasource","uid":"clickhouse-otel"},"rawSql":"SELECT count() AS n FROM otel.forecasts","format":1}]}' \
+            http://localhost:3000/api/ds/query
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

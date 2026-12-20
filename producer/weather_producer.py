@@ -10,11 +10,13 @@ passed or the network is unavailable.
 from __future__ import annotations
 
 import argparse
+import bisect
 import logging
 import math
 import os
 import random
 import time
+from datetime import datetime, timezone
 
 import requests
 from dotenv import load_dotenv
@@ -50,6 +52,117 @@ def fetch_open_meteo(lat: float, lon: float, timeout: float = 8.0) -> dict[str, 
     }
 
 
+OPEN_METEO_HOURLY_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
+
+HOURLY_VARIABLES = {
+    "temperature_2m": ("weather.temperature_c", "Cel", "Air temperature at 2 m"),
+    "relative_humidity_2m": ("weather.humidity_pct", "%", "Relative humidity at 2 m"),
+    "wind_speed_10m": ("weather.wind_speed_kmh", "km/h", "Wind speed at 10 m"),
+    "wind_gusts_10m": ("weather.wind_gusts_kmh", "km/h", "Wind gusts at 10 m"),
+    "precipitation": ("weather.precipitation_mm", "mm", "Precipitation in the preceding hour"),
+}
+
+
+def fetch_open_meteo_hourly(
+    lat: float, lon: float, start_date: str, end_date: str, timeout: float = 60.0
+) -> list[tuple[int, dict[str, float]]]:
+    """Fetch hourly historical forecast weather from Open-Meteo (no API key).
+
+    Returns [(unix_seconds, {metric_name: value}), ...] in UTC.
+    """
+    resp = requests.get(
+        OPEN_METEO_HOURLY_URL,
+        params={
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": ",".join(HOURLY_VARIABLES),
+            "start_date": start_date,
+            "end_date": end_date,
+            "timezone": "UTC",
+        },
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    hourly = resp.json()["hourly"]
+    out: list[tuple[int, dict[str, float]]] = []
+    for i, stamp in enumerate(hourly["time"]):
+        ts = int(datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc).timestamp())
+        values = {}
+        for var, (metric, _, _) in HOURLY_VARIABLES.items():
+            v = hourly.get(var, [None] * len(hourly["time"]))[i]
+            if v is not None:
+                values[metric] = float(v)
+        out.append((ts, values))
+    return out
+
+
+def backfill_weather_history(
+    endpoint: str,
+    lat: float,
+    lon: float,
+    site: str,
+    start_ts: int,
+    end_ts: int,
+) -> int:
+    """Send hourly weather for [start_ts, end_ts] via OTLP, plus interpolated values.
+
+    Open-Meteo hourly values are placed on the hour. For alignment checks against
+    minute-level network readings, linearly interpolated values are also emitted
+    at each network reading timestamp inside the range, marked
+    ``source=open-meteo-hourly-interpolated``.
+    """
+    start_date = datetime.fromtimestamp(start_ts, timezone.utc).strftime("%Y-%m-%d")
+    end_date = datetime.fromtimestamp(end_ts, timezone.utc).strftime("%Y-%m-%d")
+    hourly = fetch_open_meteo_hourly(lat, lon, start_date, end_date)
+    base_attrs = {"device.id": f"weather-{site}", "site": site}
+    points: list[GaugePoint] = []
+    for ts, values in hourly:
+        if not (start_ts - 3600 <= ts <= end_ts + 3600):
+            continue
+        for name, val in values.items():
+            points.append(
+                GaugePoint(
+                    metric_name=name,
+                    value=val,
+                    timestamp_ns=ts * 1_000_000_000,
+                    attributes={**base_attrs, "source": "open-meteo-hourly"},
+                )
+            )
+    sent = send_otlp_metrics(
+        endpoint=endpoint,
+        service_name="weather-telemetry-producer",
+        points=points,
+    )
+    logger.info(
+        "Weather history: sent %d hourly Open-Meteo points for %s..%s (%s)",
+        sent,
+        start_date,
+        end_date,
+        site,
+    )
+    return sent
+
+
+def interpolate_hourly(
+    hourly: list[tuple[int, dict[str, float]]], ts: int
+) -> dict[str, float]:
+    """Linear interpolation of hourly values at ``ts`` (unix seconds)."""
+    times = [h[0] for h in hourly]
+    i = bisect.bisect_right(times, ts)
+    if i == 0:
+        return dict(hourly[0][1])
+    if i >= len(hourly):
+        return dict(hourly[-1][1])
+    t0, v0 = hourly[i - 1]
+    t1, v1 = hourly[i]
+    frac = (ts - t0) / (t1 - t0) if t1 > t0 else 0.0
+    return {
+        k: v0[k] + frac * (v1[k] - v0[k])
+        for k in v0
+        if k in v1
+    }
+
+
 def simulate_weather(ts: float, rng: random.Random) -> dict[str, float]:
     diurnal = math.sin(2.0 * math.pi * (ts / 86400.0))
     return {
@@ -57,6 +170,47 @@ def simulate_weather(ts: float, rng: random.Random) -> dict[str, float]:
         "weather.humidity_pct": round(68.0 - 12.0 * diurnal + rng.gauss(0, 1.0), 2),
         "weather.wind_speed_kmh": round(max(0.0, 11.0 + rng.gauss(0, 2.0)), 2),
     }
+
+
+def align_weather_to_network(
+    endpoint: str, lat: float, lon: float, site: str, start_ts: int, end_ts: int
+) -> int:
+    """Emit interpolated hourly weather at every stored network reading timestamp."""
+    from detector.clickhouse_io import get_clickhouse_client
+
+    client = get_clickhouse_client()
+    stamps = [
+        int(r[0])
+        for r in client.query(
+            "SELECT DISTINCT toUnixTimestamp(TimeUnix) FROM otel.otel_metrics_gauge "
+            "WHERE startsWith(MetricName, 'network.device.') "
+            "AND toUnixTimestamp(TimeUnix) BETWEEN %(s)s AND %(e)s ORDER BY 1",
+            parameters={"s": start_ts, "e": end_ts},
+        ).result_rows
+    ]
+    start_date = datetime.fromtimestamp(start_ts, timezone.utc).strftime("%Y-%m-%d")
+    end_date = datetime.fromtimestamp(end_ts, timezone.utc).strftime("%Y-%m-%d")
+    hourly = fetch_open_meteo_hourly(lat, lon, start_date, end_date)
+    points: list[GaugePoint] = []
+    for ts in stamps:
+        for name, val in interpolate_hourly(hourly, ts).items():
+            points.append(
+                GaugePoint(
+                    metric_name=name,
+                    value=round(val, 3),
+                    timestamp_ns=ts * 1_000_000_000,
+                    attributes={
+                        "device.id": f"weather-{site}",
+                        "site": site,
+                        "source": "open-meteo-hourly-interpolated",
+                    },
+                )
+            )
+    sent = send_otlp_metrics(
+        endpoint=endpoint, service_name="weather-telemetry-producer", points=points
+    )
+    logger.info("Weather alignment: sent %d interpolated points at %d network timestamps", sent, len(stamps))
+    return sent
 
 
 def main() -> None:
@@ -71,7 +225,35 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="Emit a single reading and exit")
     parser.add_argument("--interval-seconds", type=int, default=300)
     parser.add_argument("--simulate", action="store_true", help="Use simulated values instead of HTTP")
+    parser.add_argument(
+        "--history-hours",
+        type=float,
+        default=0.0,
+        help="Backfill this many hours of hourly Open-Meteo history, then exit",
+    )
+    parser.add_argument(
+        "--align-to-network",
+        action="store_true",
+        help="With --history-hours, cover the time range of stored network readings",
+    )
     args = parser.parse_args()
+
+    if args.history_hours > 0 or args.align_to_network:
+        end_ts = int(time.time())
+        start_ts = end_ts - int(args.history_hours * 3600)
+        if args.align_to_network:
+            from detector.clickhouse_io import get_clickhouse_client
+
+            client = get_clickhouse_client()
+            row = client.query(
+                "SELECT toUnixTimestamp(min(TimeUnix)), toUnixTimestamp(max(TimeUnix)) "
+                "FROM otel.otel_metrics_gauge WHERE startsWith(MetricName, 'network.device.')"
+            ).result_rows[0]
+            start_ts, end_ts = int(row[0]), int(row[1])
+        backfill_weather_history(args.endpoint, args.lat, args.lon, args.site, start_ts, end_ts)
+        if args.align_to_network:
+            align_weather_to_network(args.endpoint, args.lat, args.lon, args.site, start_ts, end_ts)
+        return
 
     rng = random.Random(101)
     while True:

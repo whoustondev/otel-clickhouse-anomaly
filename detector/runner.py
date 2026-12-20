@@ -19,6 +19,7 @@ from detector.clickhouse_io import (
 )
 from detector.correlator import detect_correlated_incidents
 from detector.models import build_forecaster
+from detector.schema import ensure_schema
 
 load_dotenv()
 logging.basicConfig(
@@ -52,15 +53,34 @@ def run_detection_pass(
 
     forecaster = build_forecaster(model, z_threshold=threshold)
     client = get_clickhouse_client()
+    ensure_schema(client)
 
     series_map = fetch_metric_series(client, lookback_minutes=lookback)
     all_forecasts = []
     all_anomalies = []
 
-    for (device_id, site, metric_name), points in sorted(series_map.items()):
-        forecasts, anomalies = forecaster.evaluate(device_id, site, metric_name, points)
-        all_forecasts.extend(forecasts)
-        all_anomalies.extend(anomalies)
+    evaluate_many = getattr(forecaster, "evaluate_many", None)
+    if evaluate_many is not None:
+        # Foundation models batch their forecasts across series.
+        for forecasts, anomalies in evaluate_many(series_map).values():
+            all_forecasts.extend(forecasts)
+            all_anomalies.extend(anomalies)
+    else:
+        for (device_id, site, metric_name), points in sorted(series_map.items()):
+            forecasts, anomalies = forecaster.evaluate(device_id, site, metric_name, points)
+            all_forecasts.extend(forecasts)
+            all_anomalies.extend(anomalies)
+
+    # Replace this model's earlier incidents in the window so re-runs and changed
+    # summaries do not leave stale incidents behind.
+    if series_map:
+        window_start = min(p.ts for pts in series_map.values() for p in pts)
+        client.command(
+            "ALTER TABLE otel.correlated_incidents DELETE "
+            "WHERE model_name = %(m)s AND window_start >= %(start)s",
+            parameters={"m": forecaster.name, "start": window_start},
+            settings={"mutations_sync": 1},
+        )
 
     incidents = detect_correlated_incidents(all_anomalies, window_seconds=corr_win)
 
