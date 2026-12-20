@@ -1,0 +1,48 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 512
+    spike_limit_mib: 128
+  batch:
+    timeout: 2s
+    send_batch_size: 1024
+
+exporters:
+  clickhouse:
+    endpoint: ${env:CLICKHOUSE_OTEL_ENDPOINT:-tcp://clickhouse:9000?dial_timeout=10s&compress=lz4}
+    database: ${env:CLICKHOUSE_DATABASE:-otel}
+    username: ${env:CLICKHOUSE_USER:-default}
+    password: ${env:CLICKHOUSE_PASSWORD:-}
+    ttl: 72h
+    create_schema: true
+    metrics_tables:
+      gauge:
+        name: otel_metrics_gauge
+      sum:
+        name: otel_metrics_sum
+      histogram:
+        name: otel_metrics_histogram
+      exponential_histogram:
+        name: otel_metrics_exponential_histogram
+      summary:
+        name: otel_metrics_summary
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 120s
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [clickhouse]

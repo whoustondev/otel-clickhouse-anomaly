@@ -1,0 +1,44 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: otel-anomaly-api
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+    spec:
+      containerConcurrency: 40
+      timeoutSeconds: 30
+      containers:
+        - image: us-central1-docker.pkg.dev/YOUR_PROJECT_ID/otel-anomaly/app:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CLICKHOUSE_HOST
+              value: YOUR_INSTANCE.clickhouse.cloud
+            - name: CLICKHOUSE_HTTP_PORT
+              value: "8443"
+            - name: CLICKHOUSE_DATABASE
+              value: otel
+            - name: CLICKHOUSE_USER
+              value: default
+            - name: FORECAST_MODEL
+              value: statistical
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: clickhouse-password
+                  key: latest
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anomaly-api-key
+                  key: latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
