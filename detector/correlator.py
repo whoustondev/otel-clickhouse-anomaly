@@ -137,11 +137,63 @@ def describe_incident(
     )
 
 
-def detect_correlated_incidents(
+WEATHER_METRIC_LABELS = {
+    "temperature_c": ("temperature", "°C"),
+    "humidity_pct": ("humidity", "%"),
+    "wind_speed_kmh": ("wind speed", "km/h"),
+    "wind_gusts_kmh": ("wind gusts", "km/h"),
+    "precipitation_mm": ("precipitation", "mm"),
+}
+
+
+def describe_weather_incident(
+    device_id: str,
+    site: str,
+    cluster: list[AnomalyRecord],
+    distinct_metrics: list[str],
+) -> str:
+    """Plain-language summary for weather anomalies, without network cause guesses."""
+    start = cluster[0].detected_at
+    end = cluster[-1].detected_at
+    duration_min = int(round((end - start).total_seconds() / 60.0)) + 1
+    parts: list[str] = []
+    for metric in distinct_metrics:
+        recs = [r for r in cluster if r.metric_name == metric]
+        short = metric.split(".")[-1]
+        label, unit = WEATHER_METRIC_LABELS.get(short, (short.replace("_", " "), ""))
+        above = [r for r in recs if r.direction == "above"]
+        below = [r for r in recs if r.direction == "below"]
+        if len(above) >= len(below):
+            worst = max(above, key=lambda r: r.actual)
+            verb = "rose to"
+        else:
+            worst = min(below, key=lambda r: r.actual)
+            verb = "fell to"
+        unit_txt = unit if unit == "%" else f" {unit}"
+        parts.append(
+            f"{label} {verb} {_fmt(worst.actual)}{unit_txt} "
+            f"(expected about {_fmt(worst.predicted)}{unit_txt})"
+        )
+    metrics_txt = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + ", and " + parts[-1]
+    when = f"{start:%b %d %H:%M}"
+    span = (
+        f"at {when} UTC"
+        if duration_min <= 1
+        else f"from {when} to {end:%H:%M} UTC (about {duration_min} minutes)"
+    )
+    return (
+        f"Weather at {site} ({device_id}): {metrics_txt} {span}. "
+        f"{len(cluster)} anomalous weather readings across {len(distinct_metrics)} weather metrics; "
+        f"highest anomaly score {max(r.score for r in cluster):.1f}. "
+        "Weather is scored separately from the simulated network devices."
+    )
+
+
+def _correlate_group(
     anomalies: list[AnomalyRecord],
-    window_seconds: int = 300,
+    window_seconds: int,
+    weather: bool,
 ) -> list[CorrelatedIncident]:
-    """Cluster per-device anomalies across multiple metrics within window_seconds."""
     by_device: dict[str, list[AnomalyRecord]] = {}
     for rec in anomalies:
         by_device.setdefault(rec.device_id, []).append(rec)
@@ -184,7 +236,11 @@ def detect_correlated_incidents(
             )
             incident_id = hashlib.sha256(raw_id.encode()).hexdigest()[:16]
 
-            summary = describe_incident(device_id, site, cluster, distinct_metrics)
+            summary = (
+                describe_weather_incident(device_id, site, cluster, distinct_metrics)
+                if weather
+                else describe_incident(device_id, site, cluster, distinct_metrics)
+            )
 
             incidents.append(
                 CorrelatedIncident(
@@ -202,4 +258,21 @@ def detect_correlated_incidents(
                 )
             )
 
+    return incidents
+
+
+def detect_correlated_incidents(
+    anomalies: list[AnomalyRecord],
+    window_seconds: int = 300,
+) -> list[CorrelatedIncident]:
+    """Cluster per-device anomalies across multiple metrics within window_seconds.
+
+    Weather anomalies (metric names starting with `weather.`) are clustered only
+    with other weather anomalies, and network anomalies only with network ones, so
+    a weather change is never reported as part of a network incident.
+    """
+    network = [r for r in anomalies if not r.metric_name.startswith("weather.")]
+    weather = [r for r in anomalies if r.metric_name.startswith("weather.")]
+    incidents = _correlate_group(network, window_seconds, weather=False)
+    incidents.extend(_correlate_group(weather, window_seconds, weather=True))
     return incidents

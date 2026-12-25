@@ -380,18 +380,564 @@
       }
     },
     {
-      "id": 9,
-      "type": "text",
-      "title": "About weather anomalies",
+      "id": 10,
+      "type": "row",
+      "title": "Weather anomalies — scored by the detector",
+      "collapsed": false,
       "gridPos": {
-        "h": 4,
+        "h": 1,
         "w": 24,
         "x": 0,
         "y": 20
       },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Weather anomalies (time range)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT count() AS weather_anomalies\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND startsWith(metric_name, 'weather.')\n  AND $__timeFilter(detected_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "text",
+      "title": "How weather is scored",
+      "gridPos": {
+        "h": 4,
+        "w": 18,
+        "x": 6,
+        "y": 21
+      },
       "options": {
         "mode": "markdown",
-        "content": "The detector scores only the simulated network series (`network.device.*`), so weather readings are stored and charted here but are **not** scored for anomalies. Weather is shown as context; the simulated network telemetry is not tied to Lakeland."
+        "content": "The detector scores live `weather.*` readings for `weather-lakeland-fl` with the same robust rolling median / MAD baseline used for network metrics, unless `DETECTOR_SCORE_WEATHER=false`. Readings arrive every 5 minutes, so scoring starts after 12 readings (about 1 hour). The baseline follows recent readings, and the normal day/night swing widens the expected band, so gradual diurnal changes are usually not flagged while abrupt jumps can be. Hourly history backfills are not scored. Weather incidents are correlated only with other weather metrics."
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Temperature (°C) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.temperature_c'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  actual AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.temperature_c'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Relative humidity (%) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.humidity_pct'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  actual AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.humidity_pct'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Wind speed (km/h) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.wind_speed_kmh'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  actual AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.wind_speed_kmh'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Recent weather anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT\n  detected_at,\n  metric_name,\n  round(actual, 2) AS actual,\n  round(predicted, 2) AS expected,\n  round(lower_bound, 2) AS lower_bound,\n  round(upper_bound, 2) AS upper_bound,\n  round(score, 1) AS z_score,\n  severity,\n  direction,\n  model_name\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND startsWith(metric_name, 'weather.')\n  AND $__timeFilter(detected_at)\nORDER BY detected_at DESC, score DESC\nLIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
       }
     }
   ],

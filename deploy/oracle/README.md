@@ -137,8 +137,8 @@ $C up -d --remove-orphans
 $C stop producer && $C rm -f producer
 ```
 
-The detector then has no network series to score; weather keeps arriving and shows on
-the Lakeland dashboard.
+The detector then has no network series to score, but it still scores the live
+weather series, which keeps arriving and shows on the Lakeland dashboard.
 
 ## Updating
 
@@ -149,9 +149,42 @@ $C up -d --build
 
 ## Notes
 
-- The detector only scores `network.device.*` metrics. Weather is stored and charted
-  but not checked for anomalies.
+- The detector scores `network.device.*` and live `weather.*` metrics
+  (`DETECTOR_SCORE_WEATHER=true` by default; set it to `false` in `.env.prod` for
+  network only). Weather rows use `device_id = weather-lakeland-fl` and
+  `site = lakeland-fl`, the attributes the weather producer emits.
 - The simulated producer runs `--mode both`: every time its container starts it
   backfills 6 hours of simulated history again.
 - Grafana downloads the ClickHouse datasource plugin on first start, so the VM needs
   outbound internet access (as do Open-Meteo polling and Let's Encrypt).
+
+## Weather anomaly scoring
+
+- **Metrics:** every live `weather.*` gauge: `weather.temperature_c`,
+  `weather.humidity_pct`, `weather.wind_speed_kmh`, and `weather.wind_gusts_kmh` /
+  `weather.precipitation_mm` if they are present. The live poller emits the first three.
+- **Entity:** `device.id = weather-<site>`, so Lakeland is `weather-lakeland-fl`.
+  Query the API with `device_id=weather-lakeland-fl`.
+- **Cadence and lookback:** live weather arrives every 300 s, versus 15 s for the
+  simulated network stream. Series are bucketed by minute, so each weather bucket is
+  normally one reading. The default lookback of 360 minutes holds about 72 weather
+  readings. The statistical model needs 12 readings before it scores a series, which
+  is about 1 hour of weather, and its rolling baseline uses up to the last 30
+  readings (about 2.5 hours). 360 minutes is enough; no separate weather lookback is
+  needed.
+- **Backfill:** hourly history rows (`source=open-meteo-hourly` and
+  `open-meteo-hourly-interpolated`) are excluded so they do not change the spacing of
+  the live series. `simulated-fallback` readings are scored if Open-Meteo fails.
+- **Correlation:** anomalies are grouped by `device_id`, and weather anomalies are
+  only grouped with other weather anomalies. A weather incident needs two different
+  weather metrics within the correlation window (300 s by default). Because weather
+  readings are 5 minutes apart, two weather metrics flag together only when they are
+  anomalous in the same poll or in neighboring polls. Weather incidents never include
+  network metrics, and their summaries do not use the network cause wording.
+- **Diurnal caveat:** the baseline is a rolling median of recent readings, not a
+  time-of-day model. The normal day/night swing widens the expected band, so gradual
+  daily changes are usually not flagged, and a moderate abrupt jump can also fall
+  inside that wide band. Treat weather anomalies as "unusual compared with the last
+  few hours", not as a seasonal weather model.
+- **Dashboard:** **Lakeland, FL Weather — Open-Meteo** has a weather-anomaly section
+  with the baseline, expected band, anomaly markers, and a recent-anomaly table.

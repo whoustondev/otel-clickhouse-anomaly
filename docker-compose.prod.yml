@@ -63,6 +63,9 @@ services:
     environment:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
       FORECAST_MODEL: ${FORECAST_MODEL:-statistical}
+      # Score live weather.* series (weather-lakeland-fl) as well as network.device.*.
+      # Set DETECTOR_SCORE_WEATHER=false in .env.prod to score network metrics only.
+      DETECTOR_SCORE_WEATHER: ${DETECTOR_SCORE_WEATHER:-true}
     mem_limit: 1g
     logging: *default-logging
 

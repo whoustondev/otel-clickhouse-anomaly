@@ -23,13 +23,27 @@ def get_clickhouse_client() -> Client:
     )
 
 
+WEATHER_METRIC_PREFIX = "weather."
+
+# Sources written by weather_producer history backfills. They are hourly values
+# (and hourly values interpolated to network timestamps), not the live 5-minute
+# readings, so mixing them in would change the spacing of the weather series.
+WEATHER_BACKFILL_SOURCES = ("open-meteo-hourly", "open-meteo-hourly-interpolated")
+
+
 def fetch_metric_series(
     client: Client,
     lookback_minutes: int = 360,
     metric_prefix: str = "network.device.",
+    exclude_sources: tuple[str, ...] = (),
 ) -> dict[tuple[str, str, str], list[SeriesPoint]]:
     """Query OTel gauge metrics grouped by (device_id, site, metric_name)."""
-    query = """
+    source_filter = ""
+    parameters: dict[str, Any] = {"lookback": lookback_minutes, "prefix": metric_prefix}
+    if exclude_sources:
+        source_filter = "AND Attributes['source'] NOT IN %(exclude_sources)s"
+        parameters["exclude_sources"] = tuple(exclude_sources)
+    query = f"""
     SELECT
         Attributes['device.id'] AS device_id,
         Attributes['site'] AS site,
@@ -40,13 +54,11 @@ def fetch_metric_series(
     WHERE TimeUnix >= now() - INTERVAL %(lookback)s MINUTE
       AND startsWith(MetricName, %(prefix)s)
       AND Attributes['device.id'] != ''
+      {source_filter}
     GROUP BY device_id, site, metric_name, ts
     ORDER BY device_id, metric_name, ts ASC
     """
-    result = client.query(
-        query,
-        parameters={"lookback": lookback_minutes, "prefix": metric_prefix},
-    )
+    result = client.query(query, parameters=parameters)
     series: dict[tuple[str, str, str], list[SeriesPoint]] = {}
     for device_id, site, metric_name, ts, val in result.result_rows:
         if isinstance(ts, datetime) and ts.tzinfo is None:
@@ -171,3 +183,23 @@ def write_incidents(client: Client, incidents: list[CorrelatedIncident]) -> int:
         ],
     )
     return len(rows)
+
+
+def fetch_weather_series(
+    client: Client,
+    lookback_minutes: int = 360,
+) -> dict[tuple[str, str, str], list[SeriesPoint]]:
+    """Load live weather series (weather.temperature_c, weather.humidity_pct, ...).
+
+    The weather producer tags each point with ``device.id = weather-<site>`` and
+    ``site = <site>`` (Lakeland, FL: ``weather-lakeland-fl`` / ``lakeland-fl``), so
+    weather entities never share a device_id with the simulated network devices.
+    Points are bucketed by minute like network series; live readings arrive every
+    5 minutes, so each bucket normally holds one reading.
+    """
+    return fetch_metric_series(
+        client,
+        lookback_minutes=lookback_minutes,
+        metric_prefix=WEATHER_METRIC_PREFIX,
+        exclude_sources=WEATHER_BACKFILL_SOURCES,
+    )

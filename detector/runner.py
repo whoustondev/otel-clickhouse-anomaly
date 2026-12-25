@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 from detector.clickhouse_io import (
     fetch_metric_series,
+    fetch_weather_series,
     get_clickhouse_client,
     write_anomalies,
     write_forecasts,
@@ -27,6 +28,16 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [detector] %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+def weather_scoring_enabled() -> bool:
+    """Score weather.* series too unless DETECTOR_SCORE_WEATHER is false/0/no/off."""
+    return os.getenv("DETECTOR_SCORE_WEATHER", "true").strip().lower() not in {
+        "false",
+        "0",
+        "no",
+        "off",
+    }
 
 
 @dataclass
@@ -56,6 +67,13 @@ def run_detection_pass(
     ensure_schema(client)
 
     series_map = fetch_metric_series(client, lookback_minutes=lookback)
+    if weather_scoring_enabled():
+        weather_map = fetch_weather_series(client, lookback_minutes=lookback)
+        overlap = set(series_map) & set(weather_map)
+        if overlap:
+            logger.warning("Skipping weather series that share a key with network series: %s", sorted(overlap))
+        for key, points in weather_map.items():
+            series_map.setdefault(key, points)
     all_forecasts = []
     all_anomalies = []
 
