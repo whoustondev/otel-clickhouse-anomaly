@@ -1,5 +1,11 @@
 CREATE DATABASE IF NOT EXISTS otel;
 
+-- Retention: forecasts, anomalies, correlated_incidents, and model_evaluation keep 90 days.
+-- Raw OTLP metrics land in tables the OpenTelemetry Collector creates (otel_metrics_gauge, ...);
+-- their retention is set by "ttl:" in otel/otel-collector-config.yaml (30 days).
+-- These statements only run on a fresh volume. For an existing volume, apply
+-- clickhouse/migrations/002_retention_ttl.sql (see clickhouse/migrations/README.md).
+
 -- Forecast bands produced by the statistical baseline or optional foundation models (Chronos / TimesFM 2.5).
 -- model_name is part of the sorting key so results from different models for the same
 -- device/metric/timestamp are kept side by side instead of replacing each other.
@@ -18,7 +24,8 @@ CREATE TABLE IF NOT EXISTS otel.forecasts
 )
 ENGINE = ReplacingMergeTree(run_at)
 PARTITION BY toYYYYMM(ts)
-ORDER BY (metric_name, device_id, ts, model_name);
+ORDER BY (metric_name, device_id, ts, model_name)
+TTL toDateTime(ts) + INTERVAL 90 DAY;
 
 -- Point-in-time anomaly detections with scores and expected ranges (one row per model)
 CREATE TABLE IF NOT EXISTS otel.anomalies
@@ -41,7 +48,8 @@ CREATE TABLE IF NOT EXISTS otel.anomalies
 )
 ENGINE = ReplacingMergeTree(created_at)
 PARTITION BY toYYYYMM(detected_at)
-ORDER BY (metric_name, device_id, detected_at, model_name);
+ORDER BY (metric_name, device_id, detected_at, model_name)
+TTL toDateTime(detected_at) + INTERVAL 90 DAY;
 
 -- Multi-series correlated incidents (e.g., latency spike + packet loss surge on the same device)
 CREATE TABLE IF NOT EXISTS otel.correlated_incidents
@@ -61,7 +69,8 @@ CREATE TABLE IF NOT EXISTS otel.correlated_incidents
 )
 ENGINE = ReplacingMergeTree(created_at)
 PARTITION BY toYYYYMM(window_start)
-ORDER BY (device_id, window_start, incident_id);
+ORDER BY (device_id, window_start, incident_id)
+TTL toDateTime(window_start) + INTERVAL 90 DAY;
 
 -- Detection quality per model, measured against the anomalies the producer injected
 -- (ground-truth labels emitted as labels.network.anomaly_injected).
@@ -86,4 +95,5 @@ CREATE TABLE IF NOT EXISTS otel.model_evaluation
     scope               LowCardinality(String) DEFAULT 'model'
 )
 ENGINE = ReplacingMergeTree(evaluated_at)
-ORDER BY (model_name, device_id, metric_name);
+ORDER BY (model_name, device_id, metric_name)
+TTL toDateTime(evaluated_at) + INTERVAL 90 DAY;

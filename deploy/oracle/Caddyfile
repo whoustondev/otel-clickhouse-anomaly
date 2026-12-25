@@ -1,0 +1,28 @@
+# Caddy reverse proxy for the production Compose override.
+# DOMAIN comes from .env.prod. Caddy obtains and renews Let's Encrypt certificates automatically.
+
+# Grafana dashboard (anonymous visitors are read-only Viewers).
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy grafana:3000
+}
+
+# Anomaly Query API. It lives on its own subdomain because Grafana serves its own
+# UI endpoints under /api/ on the main domain.
+# /health is open. /v1/anomalies, /v1/incidents, and /v1/forecasts are GET endpoints
+# that still require the X-API-Key header. Everything else, including POST /v1/detect
+# and the /docs pages, is refused here.
+api.{$DOMAIN} {
+	encode gzip
+
+	@readonly {
+		method GET HEAD
+		path /health /v1/anomalies /v1/incidents /v1/forecasts
+	}
+	handle @readonly {
+		reverse_proxy api:8080
+	}
+	handle {
+		respond "Not available" 403
+	}
+}

@@ -21,7 +21,8 @@ exporters:
     database: ${env:CLICKHOUSE_DATABASE:-otel}
     username: ${env:CLICKHOUSE_USER:-default}
     password: ${env:CLICKHOUSE_PASSWORD:-}
-    ttl: 72h
+    # Retention for the raw metric tables the exporter creates (was 72h).
+    ttl: 720h
     create_schema: true
     metrics_tables:
       gauge:

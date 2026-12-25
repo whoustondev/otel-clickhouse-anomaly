@@ -14,3 +14,20 @@ with `model_name` added to the sorting key and keeps the old table as
 newly added columns in a modified sorting key (tested on ClickHouse 27.1.1).
 
 Fresh installs get the new layout directly from `clickhouse/init/01_init.sql`.
+
+## Retention TTL
+
+Fresh installs keep raw OTLP metrics for 30 days (`ttl: 720h` in
+`otel/otel-collector-config.yaml`) and `forecasts`, `anomalies`,
+`correlated_incidents`, and `model_evaluation` for 90 days (TTL clauses in
+`clickhouse/init/01_init.sql`).
+
+Volumes created earlier keep their old settings (72 hours for raw metrics, no TTL on
+the result tables), because init scripts only run on an empty data directory. Apply
+`clickhouse/migrations/002_retention_ttl.sql` once to add the TTLs to an existing volume.
+
+`detector.schema.ensure_schema()` rebuilds a result table with
+`CREATE TABLE ... AS otel.<table>`, and on ClickHouse 25.3 that copy does not keep the
+TTL (checked on 25.3.6). The rebuild only runs for tables whose sorting key lacks
+`model_name`, which predates these TTLs, so afterwards re-run the matching
+`ALTER TABLE ... MODIFY TTL` statement from `002_retention_ttl.sql`.

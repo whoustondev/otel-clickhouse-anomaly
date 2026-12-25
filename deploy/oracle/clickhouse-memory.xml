@@ -1,0 +1,7 @@
+<clickhouse>
+    <!-- Keep ClickHouse from taking nearly all RAM (the default ratio is 0.9),
+         leaving room for Grafana, the collector, and the Python services on a
+         6-12 GB VM. The ratio applies to the memory ClickHouse sees, which is
+         the container mem_limit (4 GiB in docker-compose.prod.yml). -->
+    <max_server_memory_usage_to_ram_ratio>0.6</max_server_memory_usage_to_ram_ratio>
+</clickhouse>

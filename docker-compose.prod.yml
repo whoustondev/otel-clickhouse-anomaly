@@ -1,0 +1,118 @@
+# Production override for a small public VM (for example Oracle Cloud Always Free, Arm64).
+# docker-compose.yml stays the local-dev setup; this file only changes things for hosting.
+#
+#   cp .env.prod.example .env.prod   # then fill in DOMAIN and the passwords
+#   docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Needs Docker Compose v2.24 or newer for the !override and !reset tags.
+# See deploy/oracle/README.md.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  clickhouse:
+    restart: unless-stopped
+    # Debug only, from the VM itself or an SSH tunnel. Not reachable from the internet.
+    ports: !override
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
+    volumes:
+      - ./deploy/oracle/clickhouse-memory.xml:/etc/clickhouse-server/config.d/memory.xml:ro
+    mem_limit: 4g
+    logging: *default-logging
+
+  otel-collector:
+    restart: unless-stopped
+    # OTLP stays on the internal Compose network; producers reach it as otel-collector:4318.
+    ports: !reset []
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
+    mem_limit: 768m
+    logging: *default-logging
+
+  # Simulated network producer. It runs by default, next to the weather producer.
+  # Weather-only: uncomment the profiles line below. The producer then only starts
+  # when you explicitly add "--profile network", so plain "up -d" skips it.
+  producer:
+    restart: unless-stopped
+    # profiles: ["network"]
+    mem_limit: 256m
+    logging: *default-logging
+
+  # Lakeland, FL weather from Open-Meteo every 300 s. The base file keeps this behind
+  # the "weather" profile for local dev; in production it always starts.
+  weather-producer:
+    restart: unless-stopped
+    profiles: !override []
+    command: ["python", "-m", "producer.weather_producer", "--interval-seconds", "300"]
+    environment:
+      WEATHER_LATITUDE: "28.0395"
+      WEATHER_LONGITUDE: "-81.9498"
+      WEATHER_SITE_NAME: "lakeland-fl"
+    mem_limit: 256m
+    logging: *default-logging
+
+  detector:
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
+      FORECAST_MODEL: ${FORECAST_MODEL:-statistical}
+    mem_limit: 1g
+    logging: *default-logging
+
+  api:
+    restart: unless-stopped
+    # Public access goes through Caddy at https://api.${DOMAIN}; this binding is for debugging on the VM.
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
+      API_KEY: ${API_KEY:?set API_KEY in .env.prod}
+    mem_limit: 512m
+    logging: *default-logging
+
+  grafana:
+    restart: unless-stopped
+    # Served publicly only through Caddy on https://${DOMAIN}.
+    ports: !reset []
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env.prod}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:?set GF_SECURITY_ADMIN_PASSWORD in .env.prod}
+      # Anonymous visitors get read-only Viewer access; the admin can still sign in.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SERVER_ROOT_URL: https://${DOMAIN:?set DOMAIN in .env.prod}/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+    mem_limit: 512m
+    logging: *default-logging
+
+  # The only public entry point: 80/443 -> Grafana (/) and the read-only API (api.<domain>).
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.prod}
+    volumes:
+      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - grafana
+      - api
+    mem_limit: 128m
+    logging: *default-logging
+
+volumes:
+  caddy_data:
+  caddy_config:
