@@ -194,6 +194,182 @@
       }
     },
     {
+      "id": 17,
+      "type": "stat",
+      "title": "Feels-like temperature (°${unit:raw}), latest in range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT if('${unit}' = 'F', argMax(Value, TimeUnix) * 9.0 / 5.0 + 32.0, argMax(Value, TimeUnix)) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.feels_like_c'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FFB357"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "description": "Open-Meteo apparent (feels-like) temperature for Lakeland, FL, polled every 5 minutes. Shown in °F or °C according to the Units dropdown."
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Barometric pressure (hPa), latest in range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.pressure_hpa'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#B877D9"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "description": "Open-Meteo mean-sea-level pressure for Lakeland, FL, in hPa, polled every 5 minutes. Falling pressure often comes ahead of a front."
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Rainfall (${rain_unit}, preceding hour), latest in range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT if('${unit}' = 'F', argMax(Value, TimeUnix) / 25.4, argMax(Value, TimeUnix)) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.precipitation_mm'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8AB8FF"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "description": "Open-Meteo precipitation summed over the hour before each reading, polled every 5 minutes. Shown in inches or mm according to the Units dropdown."
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "UV index, latest in range",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 1,
+          "rawSql": "SELECT argMax(Value, TimeUnix) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.uv_index'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FADE2A"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "description": "Open-Meteo UV index for Lakeland, FL, polled every 5 minutes. It is 0 at night."
+    },
+    {
       "id": 5,
       "type": "timeseries",
       "title": "Temperature (°${unit:raw}) — Lakeland, FL",
@@ -206,7 +382,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 8
       },
       "targets": [
         {
@@ -258,7 +434,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 8
       },
       "targets": [
         {
@@ -310,7 +486,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 16
       },
       "targets": [
         {
@@ -350,6 +526,214 @@
       }
     },
     {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Feels-like Temperature (°${unit:raw}) — Lakeland, FL",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Open-Meteo apparent (feels-like) temperature for Lakeland, FL, polled every 5 minutes. Shown in °F or °C according to the Units dropdown.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  avg(if('${unit}' = 'F', Value * 9.0 / 5.0 + 32.0, Value)) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.feels_like_c'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND Attributes['source'] != 'open-meteo-hourly'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FFB357"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Barometric Pressure (hPa) — Lakeland, FL",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Open-Meteo mean-sea-level pressure for Lakeland, FL, in hPa, polled every 5 minutes. Falling pressure often comes ahead of a front.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  avg(Value) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.pressure_hpa'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND Attributes['source'] != 'open-meteo-hourly'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#B877D9"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Rainfall (${rain_unit}, preceding hour) — Lakeland, FL",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Open-Meteo precipitation summed over the hour before each reading, polled every 5 minutes. Shown in inches or mm according to the Units dropdown.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  avg(if('${unit}' = 'F', Value / 25.4, Value)) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.precipitation_mm'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND Attributes['source'] != 'open-meteo-hourly'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 3,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8AB8FF"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "UV Index — Lakeland, FL",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Open-Meteo UV index for Lakeland, FL, polled every 5 minutes. It is 0 at night.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  toStartOfMinute(TimeUnix) AS time,\n  avg(Value) AS value\nFROM otel.otel_metrics_gauge\nWHERE MetricName = 'weather.uv_index'\n  AND Attributes['site'] = 'lakeland-fl'\n  AND Attributes['source'] != 'open-meteo-hourly'\n  AND $__timeFilter(TimeUnix)\nGROUP BY time\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FADE2A"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
       "id": 8,
       "type": "table",
       "title": "Recent weather readings",
@@ -361,14 +745,14 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 32
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT\n  TimeUnix AS time,\n  MetricName AS metric,\n  round(\n  multiIf(\n    MetricName = 'weather.temperature_c', if('${unit}' = 'F', Value * 9.0 / 5.0 + 32.0, Value),\n    MetricName = 'weather.wind_speed_kmh', if('${unit}' = 'F', Value * 0.621371, Value),\n    Value\n  ), 2) AS value,\n  multiIf(\n    MetricName = 'weather.temperature_c', if('${unit}' = 'F', '°F', '°C'),\n    MetricName = 'weather.wind_speed_kmh', if('${unit}' = 'F', 'mph', 'km/h'),\n    MetricName = 'weather.humidity_pct', '%',\n    ''\n  ) AS unit,\n  Attributes['source'] AS source\nFROM otel.otel_metrics_gauge\nWHERE startsWith(MetricName, 'weather.')\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)\nORDER BY TimeUnix DESC\nLIMIT 30"
+          "rawSql": "SELECT\n  TimeUnix AS time,\n  MetricName AS metric,\n  round(\n  multiIf(\n    MetricName IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', Value * 9.0 / 5.0 + 32.0, Value),\n    MetricName = 'weather.wind_speed_kmh', if('${unit}' = 'F', Value * 0.621371, Value),\n    MetricName = 'weather.precipitation_mm', if('${unit}' = 'F', Value / 25.4, Value),\n    Value\n  ), if(MetricName = 'weather.precipitation_mm' AND '${unit}' = 'F', 3, 2)) AS value,\n  multiIf(\n    MetricName IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', '°F', '°C'),\n    MetricName = 'weather.wind_speed_kmh', if('${unit}' = 'F', 'mph', 'km/h'),\n    MetricName = 'weather.humidity_pct', '%',\n    MetricName = 'weather.pressure_hpa', 'hPa',\n    MetricName = 'weather.uv_index', 'index',\n    MetricName = 'weather.precipitation_mm', if('${unit}' = 'F', 'in', 'mm'),\n    ''\n  ) AS unit,\n  Attributes['source'] AS source\nFROM otel.otel_metrics_gauge\nWHERE startsWith(MetricName, 'weather.')\n  AND Attributes['site'] = 'lakeland-fl'\n  AND $__timeFilter(TimeUnix)\nORDER BY TimeUnix DESC\nLIMIT 70"
         }
       ],
       "fieldConfig": {
@@ -388,7 +772,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 40
       },
       "panels": []
     },
@@ -404,7 +788,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 21
+        "y": 41
       },
       "targets": [
         {
@@ -453,7 +837,7 @@
         "h": 4,
         "w": 18,
         "x": 6,
-        "y": 21
+        "y": 41
       },
       "options": {
         "mode": "markdown",
@@ -473,7 +857,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 25
+        "y": 45
       },
       "targets": [
         {
@@ -623,7 +1007,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 25
+        "y": 45
       },
       "targets": [
         {
@@ -773,7 +1157,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 33
+        "y": 53
       },
       "targets": [
         {
@@ -911,6 +1295,606 @@
       }
     },
     {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Feels-like temperature (°${unit:raw}) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 53
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  if('${unit}' = 'F', f.actual * 9.0 / 5.0 + 32.0, f.actual) AS actual,\n  if('${unit}' = 'F', f.predicted * 9.0 / 5.0 + 32.0, f.predicted) AS predicted,\n  if('${unit}' = 'F', f.upper_bound * 9.0 / 5.0 + 32.0, f.upper_bound) AS upper_bound,\n  if('${unit}' = 'F', f.lower_bound * 9.0 / 5.0 + 32.0, f.lower_bound) AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.feels_like_c'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  if('${unit}' = 'F', actual * 9.0 / 5.0 + 32.0, actual) AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.feels_like_c'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Barometric pressure (hPa) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 61
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.pressure_hpa'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  actual AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.pressure_hpa'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Rainfall (${rain_unit}, preceding hour) — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model). Rainfall is usually 0, so the expected band is narrow and the start of rain can be flagged.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 61
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  if('${unit}' = 'F', f.actual / 25.4, f.actual) AS actual,\n  if('${unit}' = 'F', f.predicted / 25.4, f.predicted) AS predicted,\n  if('${unit}' = 'F', f.upper_bound / 25.4, f.upper_bound) AS upper_bound,\n  if('${unit}' = 'F', f.lower_bound / 25.4, f.lower_bound) AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.precipitation_mm'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  if('${unit}' = 'F', actual / 25.4, actual) AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.precipitation_mm'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 3,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "UV index — baseline, expected band & anomalies",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-otel"
+      },
+      "description": "Actual reading, rolling-median baseline, expected band, and flagged anomalies from otel.forecasts / otel.anomalies (statistical model).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 69
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  f.ts AS time,\n  f.actual AS actual,\n  f.predicted AS predicted,\n  f.upper_bound AS upper_bound,\n  f.lower_bound AS lower_bound\nFROM otel.forecasts AS f FINAL\nWHERE f.device_id = 'weather-lakeland-fl'\n  AND f.metric_name = 'weather.uv_index'\n  AND f.model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(f.ts)\nORDER BY time ASC"
+        },
+        {
+          "refId": "B",
+          "queryType": "sql",
+          "format": 0,
+          "rawSql": "SELECT\n  detected_at AS time,\n  actual AS anomaly\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND metric_name = 'weather.uv_index'\n  AND model_name = 'statistical-robust-zscore'\n  AND $__timeFilter(detected_at)\nORDER BY time ASC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upper_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "lower_bound"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lower_bound"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.45)"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomaly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
       "id": 16,
       "type": "table",
       "title": "Recent weather anomalies",
@@ -922,14 +1906,14 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 33
+        "y": 69
       },
       "targets": [
         {
           "refId": "A",
           "queryType": "sql",
           "format": 1,
-          "rawSql": "SELECT\n  detected_at,\n  metric_name,\n  multiIf(\n    metric_name = 'weather.temperature_c', if('${unit}' = 'F', '°F', '°C'),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', 'mph', 'km/h'),\n    metric_name = 'weather.humidity_pct', '%',\n    ''\n  ) AS unit,\n  round(\n  multiIf(\n    metric_name = 'weather.temperature_c', if('${unit}' = 'F', actual * 9.0 / 5.0 + 32.0, actual),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', actual * 0.621371, actual),\n    actual\n  ), 2) AS actual,\n  round(\n  multiIf(\n    metric_name = 'weather.temperature_c', if('${unit}' = 'F', predicted * 9.0 / 5.0 + 32.0, predicted),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', predicted * 0.621371, predicted),\n    predicted\n  ), 2) AS expected,\n  round(\n  multiIf(\n    metric_name = 'weather.temperature_c', if('${unit}' = 'F', lower_bound * 9.0 / 5.0 + 32.0, lower_bound),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', lower_bound * 0.621371, lower_bound),\n    lower_bound\n  ), 2) AS lower_bound,\n  round(\n  multiIf(\n    metric_name = 'weather.temperature_c', if('${unit}' = 'F', upper_bound * 9.0 / 5.0 + 32.0, upper_bound),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', upper_bound * 0.621371, upper_bound),\n    upper_bound\n  ), 2) AS upper_bound,\n  round(score, 1) AS z_score,\n  severity,\n  direction,\n  model_name\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND startsWith(metric_name, 'weather.')\n  AND $__timeFilter(detected_at)\nORDER BY detected_at DESC, score DESC\nLIMIT 50"
+          "rawSql": "SELECT\n  detected_at,\n  metric_name,\n  multiIf(\n    metric_name IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', '°F', '°C'),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', 'mph', 'km/h'),\n    metric_name = 'weather.humidity_pct', '%',\n    metric_name = 'weather.pressure_hpa', 'hPa',\n    metric_name = 'weather.uv_index', 'index',\n    metric_name = 'weather.precipitation_mm', if('${unit}' = 'F', 'in', 'mm'),\n    ''\n  ) AS unit,\n  round(\n  multiIf(\n    metric_name IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', actual * 9.0 / 5.0 + 32.0, actual),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', actual * 0.621371, actual),\n    metric_name = 'weather.precipitation_mm', if('${unit}' = 'F', actual / 25.4, actual),\n    actual\n  ), if(metric_name = 'weather.precipitation_mm' AND '${unit}' = 'F', 3, 2)) AS actual,\n  round(\n  multiIf(\n    metric_name IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', predicted * 9.0 / 5.0 + 32.0, predicted),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', predicted * 0.621371, predicted),\n    metric_name = 'weather.precipitation_mm', if('${unit}' = 'F', predicted / 25.4, predicted),\n    predicted\n  ), if(metric_name = 'weather.precipitation_mm' AND '${unit}' = 'F', 3, 2)) AS expected,\n  round(\n  multiIf(\n    metric_name IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', lower_bound * 9.0 / 5.0 + 32.0, lower_bound),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', lower_bound * 0.621371, lower_bound),\n    metric_name = 'weather.precipitation_mm', if('${unit}' = 'F', lower_bound / 25.4, lower_bound),\n    lower_bound\n  ), if(metric_name = 'weather.precipitation_mm' AND '${unit}' = 'F', 3, 2)) AS lower_bound,\n  round(\n  multiIf(\n    metric_name IN ('weather.temperature_c', 'weather.feels_like_c'), if('${unit}' = 'F', upper_bound * 9.0 / 5.0 + 32.0, upper_bound),\n    metric_name = 'weather.wind_speed_kmh', if('${unit}' = 'F', upper_bound * 0.621371, upper_bound),\n    metric_name = 'weather.precipitation_mm', if('${unit}' = 'F', upper_bound / 25.4, upper_bound),\n    upper_bound\n  ), if(metric_name = 'weather.precipitation_mm' AND '${unit}' = 'F', 3, 2)) AS upper_bound,\n  round(score, 1) AS z_score,\n  severity,\n  direction,\n  model_name\nFROM otel.anomalies FINAL\nWHERE device_id = 'weather-lakeland-fl'\n  AND startsWith(metric_name, 'weather.')\n  AND $__timeFilter(detected_at)\nORDER BY detected_at DESC, score DESC\nLIMIT 50"
         }
       ],
       "fieldConfig": {
@@ -996,6 +1980,30 @@
           "selected": true,
           "text": "mph",
           "value": "mph"
+        },
+        "options": [],
+        "hide": 2,
+        "includeAll": false,
+        "multi": false,
+        "skipUrlSync": true
+      },
+      {
+        "name": "rain_unit",
+        "label": "Rain unit",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-otel"
+        },
+        "query": "SELECT if('${unit}' = 'F', 'in', 'mm') AS rain_unit",
+        "definition": "SELECT if('${unit}' = 'F', 'in', 'mm') AS rain_unit",
+        "refresh": 1,
+        "regex": "",
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": "in",
+          "value": "in"
         },
         "options": [],
         "hide": 2,

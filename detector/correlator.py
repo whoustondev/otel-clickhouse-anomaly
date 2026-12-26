@@ -143,6 +143,9 @@ WEATHER_METRIC_LABELS = {
     "wind_speed_kmh": ("wind speed", "km/h"),
     "wind_gusts_kmh": ("wind gusts", "km/h"),
     "precipitation_mm": ("precipitation", "mm"),
+    "pressure_hpa": ("barometric pressure", "hPa"),
+    "feels_like_c": ("feels-like temperature", "°C"),
+    "uv_index": ("UV index", ""),
 }
 
 

@@ -32,7 +32,7 @@ ClickHouse (otel.otel_metrics_gauge, otel.forecasts, otel.anomalies, otel.correl
 
 ## Key Features
 
-- **Real OTLP/HTTP Ingestion:** Simulated network-device telemetry (`network.device.latency_ms`, `network.device.packet_loss_pct`, `network.device.interface_errors`) with diurnal baselines and injected single-metric + multi-series correlated anomalies, plus an optional Open-Meteo weather producer (`weather.temperature_c`, `weather.humidity_pct`, `weather.wind_speed_kmh`).
+- **Real OTLP/HTTP Ingestion:** Simulated network-device telemetry (`network.device.latency_ms`, `network.device.packet_loss_pct`, `network.device.interface_errors`) with diurnal baselines and injected single-metric + multi-series correlated anomalies, plus an optional Open-Meteo weather producer (`weather.temperature_c`, `weather.humidity_pct`, `weather.wind_speed_kmh`, `weather.pressure_hpa`, `weather.precipitation_mm`, `weather.feels_like_c`, `weather.uv_index`).
 - **ClickHouse Columnar Storage:** Uses the OpenTelemetry Collector Contrib ClickHouse exporter to populate `otel.otel_metrics_gauge`, paired with `ReplacingMergeTree` tables for `forecasts`, `anomalies`, and `correlated_incidents`.
 - **Pluggable Forecasting & Anomaly Detection:**
   - **Default (`statistical`):** Lagged rolling median + MAD (robust Z-score) that runs instantly with zero model downloads and keeps sustained outages from contaminating their own baseline.

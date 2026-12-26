@@ -161,8 +161,10 @@ $C up -d --build
 ## Weather anomaly scoring
 
 - **Metrics:** every live `weather.*` gauge: `weather.temperature_c`,
-  `weather.humidity_pct`, `weather.wind_speed_kmh`, and `weather.wind_gusts_kmh` /
-  `weather.precipitation_mm` if they are present. The live poller emits the first three.
+  `weather.humidity_pct`, `weather.wind_speed_kmh`, `weather.pressure_hpa`,
+  `weather.precipitation_mm`, `weather.feels_like_c`, `weather.uv_index`, and
+  `weather.wind_gusts_kmh` if it is present. The live poller emits the first seven
+  in one Open-Meteo request per poll.
 - **Entity:** `device.id = weather-<site>`, so Lakeland is `weather-lakeland-fl`.
   Query the API with `device_id=weather-lakeland-fl`.
 - **Cadence and lookback:** live weather arrives every 300 s, versus 15 s for the

@@ -212,3 +212,81 @@ def test_api_serializes_weather_anomalies_forecasts_and_incidents(monkeypatch) -
         resp = client.get("/v1/incidents", headers=headers)
     assert resp.status_code == 200
     assert resp.json()[0]["metrics"] == ["weather.humidity_pct", "weather.temperature_c"]
+
+
+NEW_WEATHER_METRICS = (
+    "weather.pressure_hpa",
+    "weather.precipitation_mm",
+    "weather.feels_like_c",
+    "weather.uv_index",
+)
+
+
+def test_fetch_weather_series_groups_the_new_metrics() -> None:
+    client = MagicMock()
+    result = MagicMock()
+    rows = []
+    for metric in ("weather.temperature_c",) + NEW_WEATHER_METRICS:
+        rows.append((WEATHER_DEVICE, "lakeland-fl", metric, START, 1.0))
+        rows.append((WEATHER_DEVICE, "lakeland-fl", metric, START + timedelta(minutes=5), 1.5))
+    result.result_rows = rows
+    client.query.return_value = result
+
+    series = fetch_weather_series(client, lookback_minutes=360)
+
+    assert client.query.call_args.kwargs["parameters"]["prefix"] == "weather."
+    assert set(series) == {(WEATHER_DEVICE, "lakeland-fl", m) for m in ("weather.temperature_c",) + NEW_WEATHER_METRICS}
+    assert all(len(points) == 2 for points in series.values())
+
+
+def test_statistical_model_scores_each_new_weather_metric() -> None:
+    for metric in NEW_WEATHER_METRICS:
+        points = _weather_series(spike_at=50)
+        forecasts, anomalies = StatisticalForecaster().evaluate(
+            WEATHER_DEVICE, "lakeland-fl", metric, points
+        )
+        assert len(forecasts) == len(points), metric
+        assert all(f.metric_name == metric for f in forecasts)
+        flagged = [a for a in anomalies if a.detected_at == points[50].ts]
+        assert len(flagged) == 1, metric
+        assert flagged[0].metric_name == metric
+
+
+def test_detection_pass_scores_all_seven_weather_metrics(monkeypatch) -> None:
+    monkeypatch.delenv("DETECTOR_SCORE_WEATHER", raising=False)
+    metrics = (
+        "weather.temperature_c",
+        "weather.humidity_pct",
+        "weather.wind_speed_kmh",
+    ) + NEW_WEATHER_METRICS
+    weather = {(WEATHER_DEVICE, "lakeland-fl", m): _weather_series() for m in metrics}
+    monkeypatch.setattr(runner, "get_clickhouse_client", lambda: MagicMock())
+    monkeypatch.setattr(runner, "ensure_schema", lambda client: [])
+    monkeypatch.setattr(runner, "fetch_metric_series", lambda client, lookback_minutes: {})
+    monkeypatch.setattr(runner, "fetch_weather_series", lambda client, lookback_minutes: dict(weather))
+    written = []
+    monkeypatch.setattr(runner, "write_forecasts", lambda c, r: written.extend(r) or len(r))
+    monkeypatch.setattr(runner, "write_anomalies", lambda c, r: len(r))
+    monkeypatch.setattr(runner, "write_incidents", lambda c, r: len(r))
+
+    summary = runner.run_detection_pass(model_name="statistical")
+
+    assert summary.series_evaluated == 7
+    assert {f.metric_name for f in written} == set(metrics)
+
+
+def test_weather_incident_summary_labels_new_metrics() -> None:
+    anomalies = [
+        _anomaly(WEATHER_DEVICE, "weather.pressure_hpa", 0, direction="below"),
+        _anomaly(WEATHER_DEVICE, "weather.feels_like_c", 1),
+        _anomaly(WEATHER_DEVICE, "weather.precipitation_mm", 2),
+        _anomaly(WEATHER_DEVICE, "weather.uv_index", 3),
+    ]
+    incidents = detect_correlated_incidents(anomalies, window_seconds=300)
+    assert len(incidents) == 1
+    summary = incidents[0].summary
+    assert "barometric pressure fell to" in summary and "hPa" in summary
+    assert "feels-like temperature rose to" in summary and "°C" in summary
+    assert "precipitation rose to" in summary and "mm" in summary
+    assert "UV index rose to" in summary
+    assert "pressure_hpa" not in summary and "feels_like_c" not in summary

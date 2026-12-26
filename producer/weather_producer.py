@@ -1,8 +1,9 @@
 """Optional weather telemetry producer using Open-Meteo (no API key required).
 
-Polls current temperature, relative humidity, and wind speed for an outdoor
-site (default: Lakeland, FL) and emits them via OTLP/HTTP to the OpenTelemetry
-Collector. Useful as external environmental context / covariates for outdoor
+Polls current temperature, relative humidity, wind speed, barometric pressure,
+precipitation, feels-like temperature, and UV index for an outdoor site
+(default: Lakeland, FL) in one Open-Meteo request and emits them via OTLP/HTTP
+to the OpenTelemetry Collector. Useful as external environmental context / covariates for outdoor
 network equipment. ``--simulate`` emits simulated readings on purpose.
 
 If Open-Meteo returns a transient error (HTTP 5xx, 429, connection or timeout
@@ -77,23 +78,77 @@ def is_transient_error(exc: BaseException) -> bool:
     return False
 
 
+# Live "current" variables requested in ONE Open-Meteo /v1/forecast request.
+# 7 variables is within Open-Meteo's limit of 10 variables per API call, so each
+# poll still counts as 1.0 API call. uv_index is available directly in ``current``.
+# Open-Meteo variable -> (metric name, UCUM unit, description, required)
+CURRENT_VARIABLES: dict[str, tuple[str, str, str, bool]] = {
+    "temperature_2m": ("weather.temperature_c", "Cel", "Air temperature at 2 m", True),
+    "relative_humidity_2m": ("weather.humidity_pct", "%", "Relative humidity at 2 m", True),
+    "wind_speed_10m": ("weather.wind_speed_kmh", "km/h", "Wind speed at 10 m", True),
+    "pressure_msl": (
+        "weather.pressure_hpa",
+        "hPa",
+        "Atmospheric pressure reduced to mean sea level",
+        False,
+    ),
+    "precipitation": (
+        "weather.precipitation_mm",
+        "mm",
+        "Precipitation (rain, showers, snow) summed over the preceding hour",
+        False,
+    ),
+    "apparent_temperature": (
+        "weather.feels_like_c",
+        "Cel",
+        "Apparent (feels-like) temperature combining wind chill, humidity, and solar radiation",
+        False,
+    ),
+    "uv_index": ("weather.uv_index", "1", "UV index", False),
+}
+
+CURRENT_QUERY = ",".join(CURRENT_VARIABLES)
+
+# Metric name -> (UCUM unit, description), for every weather metric this producer knows.
+WEATHER_METRIC_META: dict[str, tuple[str, str]] = {
+    metric: (unit, desc) for metric, unit, desc, _ in CURRENT_VARIABLES.values()
+}
+
+
+def parse_current_weather(payload: dict) -> dict[str, float]:
+    """Map an Open-Meteo ``current`` response to {metric_name: value}.
+
+    The three original variables (temperature, humidity, wind speed) are required;
+    a missing or null value raises, so the poll is retried/skipped like any other
+    bad response. A missing or null value for one of the newer variables only
+    drops that metric for this poll (with a warning), so the core readings are
+    still stored.
+    """
+    current = payload["current"]
+    readings: dict[str, float] = {}
+    for var, (metric, _, _, required) in CURRENT_VARIABLES.items():
+        value = current.get(var)
+        if value is None:
+            if required:
+                raise KeyError(f"Open-Meteo current response is missing {var!r}")
+            logger.warning("Open-Meteo current response has no %s; skipping %s this poll", var, metric)
+            continue
+        readings[metric] = float(value)
+    return readings
+
+
 def fetch_open_meteo(lat: float, lon: float, timeout: float = 8.0) -> dict[str, float]:
     resp = requests.get(
         OPEN_METEO_URL,
         params={
             "latitude": lat,
             "longitude": lon,
-            "current": "temperature_2m,relative_humidity_2m,wind_speed_10m",
+            "current": CURRENT_QUERY,
         },
         timeout=timeout,
     )
     resp.raise_for_status()
-    current = resp.json()["current"]
-    return {
-        "weather.temperature_c": float(current["temperature_2m"]),
-        "weather.humidity_pct": float(current["relative_humidity_2m"]),
-        "weather.wind_speed_kmh": float(current["wind_speed_10m"]),
-    }
+    return parse_current_weather(resp.json())
 
 
 def fetch_open_meteo_with_retries(
@@ -165,8 +220,15 @@ HOURLY_VARIABLES = {
     "relative_humidity_2m": ("weather.humidity_pct", "%", "Relative humidity at 2 m"),
     "wind_speed_10m": ("weather.wind_speed_kmh", "km/h", "Wind speed at 10 m"),
     "wind_gusts_10m": ("weather.wind_gusts_kmh", "km/h", "Wind gusts at 10 m"),
-    "precipitation": ("weather.precipitation_mm", "mm", "Precipitation in the preceding hour"),
+    "precipitation": (
+        "weather.precipitation_mm",
+        "mm",
+        "Precipitation (rain, showers, snow) summed over the preceding hour",
+    ),
 }
+WEATHER_METRIC_META.update(
+    {metric: (unit, desc) for metric, unit, desc in HOURLY_VARIABLES.values()}
+)
 
 
 def fetch_open_meteo_hourly(
@@ -382,6 +444,8 @@ def main() -> None:
                 value=val,
                 timestamp_ns=ts_ns,
                 attributes=attrs,
+                unit=WEATHER_METRIC_META.get(name, ("", ""))[0],
+                description=WEATHER_METRIC_META.get(name, ("", ""))[1],
             )
             for name, val in readings.items()
         ]
