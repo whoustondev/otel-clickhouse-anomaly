@@ -3,8 +3,13 @@
 Polls current temperature, relative humidity, and wind speed for an outdoor
 site (default: Lakeland, FL) and emits them via OTLP/HTTP to the OpenTelemetry
 Collector. Useful as external environmental context / covariates for outdoor
-network equipment. Falls back cleanly to simulated readings if --simulate is
-passed or the network is unavailable.
+network equipment. ``--simulate`` emits simulated readings on purpose.
+
+If Open-Meteo returns a transient error (HTTP 5xx, 429, connection or timeout
+errors), the request is retried with a short backoff (``WEATHER_FETCH_RETRIES``,
+default 3 attempts). If it still fails, a simulated reading is emitted only when
+``WEATHER_ALLOW_SIMULATED_FALLBACK`` is true. Otherwise the poll is skipped, so a
+made-up reading is never stored as if it were real weather.
 """
 
 from __future__ import annotations
@@ -33,6 +38,45 @@ logger = logging.getLogger(__name__)
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
 
+DEFAULT_FETCH_RETRIES = 3
+# Seconds to wait before the 2nd and 3rd attempts; later attempts reuse the last delay.
+RETRY_BACKOFF_SECONDS = (2.0, 5.0)
+
+
+def env_flag(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def fetch_retries() -> int:
+    """Total Open-Meteo attempts per poll (WEATHER_FETCH_RETRIES, default 3, at least 1)."""
+    raw = os.getenv("WEATHER_FETCH_RETRIES", "").strip()
+    if not raw:
+        return DEFAULT_FETCH_RETRIES
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        logger.warning("Invalid WEATHER_FETCH_RETRIES=%r; using %d", raw, DEFAULT_FETCH_RETRIES)
+        return DEFAULT_FETCH_RETRIES
+
+
+def allow_simulated_fallback() -> bool:
+    """Whether a failed Open-Meteo poll may emit a simulated reading (default: no)."""
+    return env_flag("WEATHER_ALLOW_SIMULATED_FALLBACK", default=False)
+
+
+def is_transient_error(exc: BaseException) -> bool:
+    """HTTP 5xx, 429, connection errors, and timeouts are worth retrying."""
+    if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+        return True
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        status = exc.response.status_code
+        return status == 429 or status >= 500
+    return False
+
+
 def fetch_open_meteo(lat: float, lon: float, timeout: float = 8.0) -> dict[str, float]:
     resp = requests.get(
         OPEN_METEO_URL,
@@ -50,6 +94,68 @@ def fetch_open_meteo(lat: float, lon: float, timeout: float = 8.0) -> dict[str, 
         "weather.humidity_pct": float(current["relative_humidity_2m"]),
         "weather.wind_speed_kmh": float(current["wind_speed_10m"]),
     }
+
+
+def fetch_open_meteo_with_retries(
+    lat: float,
+    lon: float,
+    attempts: int | None = None,
+    backoff_seconds: tuple[float, ...] = RETRY_BACKOFF_SECONDS,
+    sleep=None,
+) -> dict[str, float]:
+    """Fetch current weather, retrying transient Open-Meteo failures with backoff.
+
+    Raises the last error if every attempt fails, or immediately for errors that
+    are not transient (for example HTTP 4xx other than 429, or a malformed body).
+    """
+    if sleep is None:
+        sleep = time.sleep
+    total = attempts if attempts is not None else fetch_retries()
+    total = max(1, total)
+    last_exc: BaseException | None = None
+    for attempt in range(1, total + 1):
+        try:
+            return fetch_open_meteo(lat, lon)
+        except Exception as exc:
+            last_exc = exc
+            if not is_transient_error(exc) or attempt == total:
+                raise
+            delay = backoff_seconds[min(attempt - 1, len(backoff_seconds) - 1)]
+            logger.warning(
+                "Open-Meteo request failed (%s); retrying in %.0fs (attempt %d of %d)",
+                exc,
+                delay,
+                attempt,
+                total,
+            )
+            sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
+
+def collect_reading(
+    lat: float, lon: float, site: str, ts: float, rng: random.Random, simulate: bool = False
+) -> tuple[dict[str, float], str] | None:
+    """Return (readings, source) for one poll, or None to skip emitting this poll."""
+    if simulate:
+        return simulate_weather(ts, rng), "simulated"
+    try:
+        return fetch_open_meteo_with_retries(lat, lon), "open-meteo"
+    except Exception as exc:
+        if allow_simulated_fallback():
+            logger.warning(
+                "Open-Meteo request failed (%s); falling back to simulated reading "
+                "(WEATHER_ALLOW_SIMULATED_FALLBACK is enabled)",
+                exc,
+            )
+            return simulate_weather(ts, rng), "simulated-fallback"
+        logger.warning(
+            "Open-Meteo request failed after retries (%s); skipping this poll for %s "
+            "instead of emitting a simulated reading",
+            exc,
+            site,
+        )
+        return None
 
 
 OPEN_METEO_HOURLY_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
@@ -259,17 +365,15 @@ def main() -> None:
     while True:
         ts = time.time()
         ts_ns = int(ts * 1_000_000_000)
-        try:
-            readings = (
-                simulate_weather(ts, rng)
-                if args.simulate
-                else fetch_open_meteo(args.lat, args.lon)
-            )
-            source = "simulated" if args.simulate else "open-meteo"
-        except Exception as exc:
-            logger.warning("Open-Meteo request failed (%s); falling back to simulated reading", exc)
-            readings = simulate_weather(ts, rng)
-            source = "simulated-fallback"
+        collected = collect_reading(
+            args.lat, args.lon, args.site, ts, rng, simulate=args.simulate
+        )
+        if collected is None:
+            if args.once:
+                break
+            time.sleep(args.interval_seconds)
+            continue
+        readings, source = collected
 
         attrs = {"device.id": f"weather-{args.site}", "site": args.site, "source": source}
         points = [

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from detector import runner
-from detector.clickhouse_io import WEATHER_BACKFILL_SOURCES, fetch_weather_series
+from detector.clickhouse_io import WEATHER_BACKFILL_SOURCES, WEATHER_EXCLUDED_SOURCES, fetch_weather_series
 from detector.correlator import detect_correlated_incidents
 from detector.models.base import AnomalyRecord
 from detector.models.statistical import StatisticalForecaster
@@ -65,7 +65,9 @@ def test_fetch_weather_series_uses_weather_prefix_and_skips_backfill_sources() -
     sql = client.query.call_args.args[0]
     params = client.query.call_args.kwargs["parameters"]
     assert params["prefix"] == "weather."
-    assert tuple(params["exclude_sources"]) == WEATHER_BACKFILL_SOURCES
+    assert tuple(params["exclude_sources"]) == WEATHER_EXCLUDED_SOURCES
+    assert "simulated-fallback" in params["exclude_sources"]
+    assert set(WEATHER_BACKFILL_SOURCES) <= set(params["exclude_sources"])
     assert "Attributes['source'] NOT IN" in sql
     assert "toStartOfMinute(TimeUnix)" in sql
     assert set(series) == {

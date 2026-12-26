@@ -30,6 +30,11 @@ WEATHER_METRIC_PREFIX = "weather."
 # readings, so mixing them in would change the spacing of the weather series.
 WEATHER_BACKFILL_SOURCES = ("open-meteo-hourly", "open-meteo-hourly-interpolated")
 
+# simulated-fallback is a made-up reading written only when Open-Meteo failed and
+# WEATHER_ALLOW_SIMULATED_FALLBACK was enabled. It is not real weather, so it must
+# never be scored as a live weather anomaly.
+WEATHER_EXCLUDED_SOURCES = WEATHER_BACKFILL_SOURCES + ("simulated-fallback",)
+
 
 def fetch_metric_series(
     client: Client,
@@ -201,5 +206,5 @@ def fetch_weather_series(
         client,
         lookback_minutes=lookback_minutes,
         metric_prefix=WEATHER_METRIC_PREFIX,
-        exclude_sources=WEATHER_BACKFILL_SOURCES,
+        exclude_sources=WEATHER_EXCLUDED_SOURCES,
     )

@@ -158,7 +158,7 @@
         "type": "grafana-clickhouse-datasource",
         "uid": "clickhouse-otel"
       },
-      "description": "source is open-meteo for live readings, or simulated-fallback if the Open-Meteo request failed.",
+      "description": "source is open-meteo for live readings. If Open-Meteo is unavailable after retries, that poll is skipped, so this stays the last successful reading. simulated-fallback appears only if simulated fallback was explicitly enabled.",
       "gridPos": {
         "h": 4,
         "w": 6,

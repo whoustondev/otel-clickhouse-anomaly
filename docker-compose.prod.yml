@@ -55,6 +55,10 @@ services:
       WEATHER_LATITUDE: "28.0395"
       WEATHER_LONGITUDE: "-81.9498"
       WEATHER_SITE_NAME: "lakeland-fl"
+      # Retry transient Open-Meteo errors (5xx, 429, timeouts) before giving up on a poll.
+      WEATHER_FETCH_RETRIES: ${WEATHER_FETCH_RETRIES:-3}
+      # Never store a made-up reading when Open-Meteo is down; skip that poll instead.
+      WEATHER_ALLOW_SIMULATED_FALLBACK: ${WEATHER_ALLOW_SIMULATED_FALLBACK:-false}
     mem_limit: 256m
     logging: *default-logging
 
