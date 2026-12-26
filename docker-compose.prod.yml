@@ -98,6 +98,8 @@ services:
       GF_AUTH_DISABLE_LOGIN_FORM: "false"
       GF_SERVER_ROOT_URL: https://${DOMAIN:?set DOMAIN in .env.prod}/
       GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+      # Bare https://DOMAIN/ opens the Lakeland Weather dashboard (provisioned file path inside the container).
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/lakeland-weather.json
     mem_limit: 512m
     logging: *default-logging
 
